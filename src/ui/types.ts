@@ -205,8 +205,6 @@ export type AuthenticationState =
 
 export interface AuthenticationViewModel {
   state: AuthenticationState;
-  initialServerAddress?: string;
-  initialUsername?: string;
   error?: string;
   errorDetails?: string;
 }

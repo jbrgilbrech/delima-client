@@ -37,7 +37,7 @@ docker build -t delima-client .
 docker run --rm -p 127.0.0.1:3000:3000 delima-client
 ```
 
-Open [http://localhost:3000](http://localhost:3000). For a shared deployment, put the container behind an HTTPS reverse proxy. The image starts as an unprivileged user and defaults to Matrix.org. To change the default homeserver, pass `--build-arg NEXT_PUBLIC_DELIMA_DEFAULT_SERVER=https://your.homeserver.example` during the build.
+Open [http://localhost:3000](http://localhost:3000). For a shared deployment, put the container behind an HTTPS reverse proxy. The image starts as an unprivileged user. Enter your Matrix account address or homeserver on the sign-in screen.
 
 The container serves the web client. Delima connects to your Matrix homeserver from the browser and keeps its local session and history in that browser.
 
@@ -65,7 +65,6 @@ Tests use controlled fixtures and do not require a public Matrix account.
 
 | Variable | Description |
 | --- | --- |
-| `NEXT_PUBLIC_DELIMA_DEFAULT_SERVER` | Optional Matrix server origin shown in the sign-in form. |
 | `NEXT_PUBLIC_DELIMA_ENABLE_DEMO` | Enables controlled demo fixtures for local QA. Keep it disabled in production. |
 
 These values are compiled into browser code. Never put passwords, access tokens, recovery keys, or other secrets in `NEXT_PUBLIC_*` variables.

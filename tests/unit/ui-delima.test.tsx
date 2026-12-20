@@ -207,10 +207,10 @@ describe("Delima UI", () => {
     render(<DelimaApp
       view={{ mode: "auth", theme: "light", authentication: {
         state: "error", error: "Previous sign-in failed.", errorDetails: "unknown",
-        initialServerAddress: "example.org",
       } }}
       actions={actions({ onDiscoverLogin })}
     />);
+    fireEvent.change(screen.getByLabelText("Server address"), { target: { value: "example.org" } });
     fireEvent.click(screen.getByRole("button", { name: "Find sign-in options" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("HTTP_404"));
     expect(screen.getByRole("alert")).toHaveTextContent("This address did not expose Matrix sign-in.");

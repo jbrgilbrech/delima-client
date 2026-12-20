@@ -4,8 +4,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-ARG NEXT_PUBLIC_DELIMA_DEFAULT_SERVER=https://matrix-client.matrix.org
-ENV NEXT_PUBLIC_DELIMA_DEFAULT_SERVER=$NEXT_PUBLIC_DELIMA_DEFAULT_SERVER
 RUN npm run build:container
 
 FROM node:24-bookworm-slim AS runtime

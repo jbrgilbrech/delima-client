@@ -68,6 +68,9 @@ test("authentication restores a controlled session and loads its conversations",
 }) => {
   await test.step("1. Login validates the server address and signs in successfully", async () => {
     await openDelima(page);
+    await expect(page.getByLabel("Server address")).toHaveValue("");
+    await expect(page.getByLabel("Username or account address")).toHaveValue("");
+    await expect(page.getByLabel("Password")).toHaveValue("");
     await page.getByLabel("Server address").fill("http://matrix.example.com");
     await page.getByLabel("Username or account address").fill(DEMO_USERNAME);
     await page.getByLabel("Password").fill(DEMO_PASSWORD);

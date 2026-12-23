@@ -3,7 +3,7 @@ import type { ModerationMember, RoomModerationAction, RoomModerationView } from 
 import type { MatrixWorkspace } from "@/src/matrix/workspace";
 
 export type DelimaSection = "activity" | "chat" | "settings";
-export type ThemePreference = "light" | "dark" | "system" | "ocean" | "paper";
+export type ThemePreference = "light" | "dark" | "system" | "ocean" | "paper" | "teams";
 
 import type { CallCommand, CallView } from "@/src/domain/call";
 

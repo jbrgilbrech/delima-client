@@ -53,6 +53,20 @@ afterEach(() => {
 });
 
 describe("Timeline long-history controls", () => {
+  it("shows sender identity for incoming messages and omits it from outgoing rows", () => {
+    const incoming = message(1);
+    const outgoing = { ...message(2), senderId: "@me:example.org", senderName: "My Name", isOwn: true };
+    render(<Timeline conversation={conversation([incoming, outgoing])} />);
+
+    const received = screen.getByRole("article", { name: /Morgan Lee.*Message 1/ });
+    const sent = screen.getByRole("article", { name: /My Name.*Message 2/ });
+    expect(within(received).getByText("Morgan Lee")).toBeInTheDocument();
+    expect(within(sent).queryByText("My Name")).not.toBeInTheDocument();
+    expect(sent.querySelector('[class*="messageAvatar"]')).not.toBeInTheDocument();
+    expect(sent.className).toContain("messageOwn");
+    expect(within(sent).getByText("Message 2")).toBeInTheDocument();
+  });
+
   it("shows one compact Teams-style seen state below an outgoing message", () => {
     render(
       <Timeline

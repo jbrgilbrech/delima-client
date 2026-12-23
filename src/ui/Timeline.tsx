@@ -1177,7 +1177,7 @@ function MessageRow({
 
   return (
     <article
-      className={`${styles.message} ${grouped ? styles.messageGrouped : ""} ${message.isHighlight && !message.isOwn && !message.isRedacted ? styles.messageHighlight : ""}`}
+      className={`${styles.message} ${message.isOwn ? styles.messageOwn : ""} ${grouped ? styles.messageGrouped : ""} ${message.isHighlight && !message.isOwn && !message.isRedacted ? styles.messageHighlight : ""}`}
       data-message-id={message.id}
       aria-label={`${message.senderName}, ${formatTime(message.timestamp)}: ${accessibleMessageText(message)}`}
       aria-keyshortcuts={onOpenMemberModeration ? "F10 Shift+F10" : "F10"}
@@ -1212,13 +1212,15 @@ function MessageRow({
         }
       }}
     >
-      <div className={styles.messageAvatar}>
-        {!grouped ? <Avatar name={message.senderName} src={message.senderAvatarUrl} /> : null}
-      </div>
+      {!message.isOwn ? (
+        <div className={styles.messageAvatar}>
+          {!grouped ? <Avatar name={message.senderName} src={message.senderAvatarUrl} /> : null}
+        </div>
+      ) : null}
       <div className={styles.messageMain}>
         {!grouped ? (
           <div className={styles.messageMeta}>
-            <strong>{message.senderName}</strong>
+            {!message.isOwn ? <strong>{message.senderName}</strong> : null}
             <time dateTime={new Date(message.timestamp).toISOString()} suppressHydrationWarning>{formatTime(message.timestamp)}</time>
           </div>
         ) : null}

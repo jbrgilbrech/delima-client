@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -603,6 +604,8 @@ function FullSearchDialog({
   const titleId = useId();
   const tabsId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const fullSearchInputRef = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => { fullSearchInputRef.current?.focus(); }, []);
   const openingResult = Boolean(openingResultKey);
   useModalFocus(
     dialogRef,
@@ -677,6 +680,7 @@ function FullSearchDialog({
             <Search aria-hidden="true" />
             <span className={styles.srOnly}>Search Delima</span>
             <input
+              ref={fullSearchInputRef}
               data-modal-initial-focus
               type="search"
               autoComplete="off"

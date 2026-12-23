@@ -228,6 +228,8 @@ function eventProjectionRevision(
     event as MatrixSdkEvent & { isBeingDecrypted?(): boolean }
   ).isBeingDecrypted?.();
   const unsigned = event.getUnsigned?.();
+  const stateKey = event.getStateKey?.();
+  const targetMember = stateKey ? room.getMember?.(stateKey) : undefined;
   return [
     event.getId(),
     event.getTxnId?.() ?? objectValue(unsigned)?.transaction_id,
@@ -235,6 +237,11 @@ function eventProjectionRevision(
     event.getRoomId(),
     event.getTs(),
     event.getType(),
+    stateKey,
+    targetMember?.name,
+    targetMember?.rawDisplayName,
+    stateKey ? ignoredUserIdsForClient(client).has(stateKey) : false,
+    objectValue(unsigned)?.prev_content,
     event.getWireType?.(),
     event.getAssociatedId?.(),
     event.status,
@@ -529,6 +536,7 @@ function searchContextItem(
   if (
     message.kind === "encrypted" ||
     message.kind === "redacted" ||
+    message.kind === "membership" ||
     message.kind === "unsupported"
   ) {
     return undefined;
@@ -559,6 +567,7 @@ function searchRecordFromMessage(
   if (
     message.kind === "encrypted" ||
     message.kind === "redacted" ||
+    message.kind === "membership" ||
     message.kind === "unsupported"
   ) {
     return undefined;
@@ -1411,7 +1420,7 @@ function projectReadReceipts(
       message.senderId === currentUserId &&
       Boolean(message.eventId) &&
       message.deliveryState === "sent" &&
-      message.kind !== "redacted",
+      message.kind !== "redacted" && message.kind !== "membership",
   );
   if (outgoing.length === 0) return messages;
 

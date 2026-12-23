@@ -26,10 +26,10 @@ export function DesktopUpdateSettings() {
 
   return (
     <div className={styles.apiKeyForm}>
-      <h3>Delima for Windows</h3>
+      <h3>Delima desktop</h3>
       <p>
         {currentVersion ? `Installed version: ${currentVersion}. ` : ""}
-        Delima checks GitHub releases for new Windows versions.
+        Delima checks GitHub releases for new desktop versions.
       </p>
       <div className={styles.settingsActions}>
         {info?.available ? (

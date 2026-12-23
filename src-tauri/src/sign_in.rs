@@ -119,9 +119,10 @@ pub async fn receive_desktop_sign_in(
     let result =
         tauri::async_runtime::spawn_blocking(move || listen(&attempt, flow, &expected_state))
             .await
-            .map_err(|_| "The Windows sign-in callback stopped.".to_owned());
+            .map_err(|_| "The desktop sign-in callback stopped.".to_owned());
     state.cancel(port);
     let returned = result??;
+    let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
     Ok(returned)

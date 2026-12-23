@@ -1002,3 +1002,33 @@ describe("Matrix normalization", () => {
     });
   });
 });
+
+describe("membership activity", () => {
+  function membership(next: string, previous: string | undefined, actor = "@alice:example.test", target = "@bob:example.test") {
+    return event({ membership: next }, {
+      getType: () => "m.room.member",
+      getStateKey: () => target,
+      getSender: () => actor,
+      getUnsigned: () => previous ? { prev_content: { membership: previous } } : {},
+    });
+  }
+  it.each([
+    ["join", "invite", "@bob:example.test", "@bob:example.test joined the chat"],
+    ["leave", "join", "@bob:example.test", "@bob:example.test left the chat"],
+    ["leave", "join", "@alice:example.test", "Alice removed @bob:example.test from the chat"],
+    ["invite", "leave", "@alice:example.test", "Alice invited @bob:example.test to the chat"],
+    ["ban", "join", "@alice:example.test", "Alice banned @bob:example.test from the chat"],
+    ["leave", "ban", "@alice:example.test", "Alice unbanned @bob:example.test"],
+  ])("describes %s after %s", (next, previous, actor, body) => {
+    const change = membership(next, previous, actor);
+    expect(normalizeMatrixEvent(change, room([change]), "")).toMatchObject({ kind: "membership", body });
+  });
+  it("omits profile changes, unrelated state, redacted membership, and blocked participants", () => {
+    const profile = membership("join", "join");
+    const otherState = event({}, { getType: () => "m.room.topic", isRedacted: () => true });
+    const redacted = { ...membership("join", "invite"), isRedacted: () => true };
+    const blocked = membership("join", "invite");
+    for (const change of [profile, otherState, redacted]) expect(normalizeMatrixEvent(change, room([change]), "")).toBeNull();
+    expect(normalizeMatrixEvent(blocked, room([blocked]), "", false, new Set(["@bob:example.test"]))).toBeNull();
+  });
+});

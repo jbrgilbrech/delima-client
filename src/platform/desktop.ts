@@ -67,14 +67,14 @@ export async function desktopAppVersion(): Promise<string | undefined> {
 
 export async function checkDesktopUpdate(): Promise<DesktopUpdateInfo> {
   if (!isTauri()) {
-    throw new Error("Desktop updates are only available in the Delima Windows app.");
+    throw new Error("Desktop updates are only available in the Delima desktop app.");
   }
   return invoke<DesktopUpdateInfo>("desktop_update_check");
 }
 
 export async function installDesktopUpdate(): Promise<void> {
   if (!isTauri()) {
-    throw new Error("Desktop updates are only available in the Delima Windows app.");
+    throw new Error("Desktop updates are only available in the Delima desktop app.");
   }
   await invoke("desktop_update_install");
 }

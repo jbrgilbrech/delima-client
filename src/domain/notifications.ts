@@ -78,6 +78,7 @@ export function decideNotification(
   if (
     message.deliveryState !== "sent" ||
     message.kind === "redacted" ||
+    message.kind === "membership" ||
     message.kind === "unsupported"
   ) {
     return { notify: false, reason: "invisible-event" };

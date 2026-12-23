@@ -55,7 +55,7 @@ export function timelineMessagesToSearchDocuments(
     if (
       !message.eventId ||
       message.deliveryState !== "sent" ||
-      ["encrypted", "redacted", "unsupported"].includes(message.kind)
+      ["encrypted", "redacted", "membership", "unsupported"].includes(message.kind)
     ) {
       return [];
     }

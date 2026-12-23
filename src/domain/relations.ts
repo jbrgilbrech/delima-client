@@ -875,7 +875,7 @@ export function canReplyToMessage(message: TimelineMessage): boolean {
   return Boolean(
     message.eventId &&
       message.deliveryState === "sent" &&
-      message.kind !== "redacted",
+      message.kind !== "redacted" && message.kind !== "membership",
   );
 }
 
@@ -899,7 +899,7 @@ export function canRedactMessage(
   return Boolean(
     message.eventId &&
       message.deliveryState === "sent" &&
-      message.kind !== "redacted" &&
+      message.kind !== "redacted" && message.kind !== "membership" &&
       (message.senderId === currentUserId || canModerate),
   );
 }

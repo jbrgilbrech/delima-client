@@ -1104,11 +1104,17 @@
 .message:focus-visible { outline-offset: -1px; }
 .messageGrouped { padding-top: 2px; padding-bottom: 2px; }
 .messageAvatar { width: 38px; min-height: 1px; }
-.messageMain { min-width: 0; }
+.messageMain { position: relative; min-width: 0; width: fit-content; max-width: min(100%, 640px); }
+.messageOwn { grid-template-columns: minmax(0, 1fr); }
+.messageOwn .messageMain { justify-self: end; }
+.messageOwn .messageMeta { justify-content: flex-end; }
 .messageMeta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 1px; }
 .messageMeta strong { font-size: 12px; font-weight: 720; }
 .messageMeta time { color: var(--r-text-faint); font-size: 9px; }
-.messageBody { color: var(--r-text); font-size: 13px; line-height: 1.48; overflow-wrap: anywhere; white-space: pre-wrap; }
+.messageBody { padding: 8px 10px; border-radius: 4px; color: var(--r-text); background: var(--r-surface-subtle); font-size: 13px; line-height: 1.48; overflow-wrap: anywhere; white-space: pre-wrap; }
+.messageOwn .messageBody { background: var(--r-accent-soft); }
+.messageOwn .reactionList, .messageOwn .messageStatus { justify-content: flex-end; }
+.messageOwn .readReceipt { display: flex; width: fit-content; margin-left: auto; }
 .messageBody strong { font-weight: 740; }
 .messageBody code { padding: 1px 4px; border: 1px solid var(--r-border); border-radius: 3px; background: var(--r-surface-subtle); font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace; }
 .messageBody a, .workspaceQuote a, .workspaceList a { color: var(--r-accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
@@ -1664,6 +1670,7 @@ button.activityItem:hover { background: var(--r-surface-hover); }
   border: 1px solid var(--r-border);
   border-radius: var(--r-radius-md);
   background: var(--r-surface-raised);
+  color: var(--r-text);
   box-shadow: var(--r-shadow);
 }
 .fullSearchHeader {
@@ -2370,3 +2377,77 @@ button.activityItem:hover { background: var(--r-surface-hover); }
 }
 .conversationHeader .decryptAction:hover { background: var(--r-selected-strong); }
 .decryptAction svg { width: 14px; height: 14px; }
+
+.delimaRoot[data-theme="teams"] {
+  --r-canvas: #f5f5f5;
+  --r-surface: #ffffff;
+  --r-surface-raised: #ffffff;
+  --r-surface-subtle: #f0f0f0;
+  --r-surface-hover: #e8e8f4;
+  --r-selected: #e6e6f6;
+  --r-selected-strong: #d3d3ef;
+  --r-text: #242424;
+  --r-text-muted: #616161;
+  --r-text-faint: #707070;
+  --r-border: #d1d1d1;
+  --r-border-strong: #a3a3a3;
+  --r-accent: #5050a5;
+  --r-accent-hover: #3d3d87;
+  --r-accent-soft: #e6e6f6;
+  --r-accent-contrast: #ffffff;
+  --r-unread: #5050a5;
+  --r-focus: #5050a5;
+}
+
+/* Classic Teams uses a purple title bar with light controls. */
+.delimaRoot[data-theme="teams"] .topBar {
+  color: #fff;
+  background: #464775;
+  border-bottom-color: #3b3c65;
+}
+.delimaRoot[data-theme="teams"] .globalSearch,
+.delimaRoot[data-theme="teams"] .profileMenu { color: var(--r-text); }
+.delimaRoot[data-theme="teams"] .connection_connected,
+.delimaRoot[data-theme="teams"] .connection_connecting,
+.delimaRoot[data-theme="teams"] .connection_reconnecting,
+.delimaRoot[data-theme="teams"] .topIconButton > svg,
+.delimaRoot[data-theme="teams"] .profileButton > svg { color: #fff; }
+.delimaRoot[data-theme="teams"] .connection_connected > svg { color: #a6e3ba; }
+.delimaRoot[data-theme="teams"] .topIconButton:hover,
+.delimaRoot[data-theme="teams"] .profileButton:hover,
+.delimaRoot[data-theme="teams"] .profileButton[aria-expanded="true"] { background: #5b5c8c; }
+
+@media (max-width: 430px) {
+  .messageOwn { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The people menu is anchored to the chat header and scrolls independently. */
+.peopleMenuWrap { position: relative; flex: 0 0 auto; }
+.peopleTrigger { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 34px; height: 34px; padding: 0 5px; border: 0; border-radius: var(--r-radius-sm); background: transparent; color: inherit; cursor: pointer; font-size: 12px; }
+.peopleTrigger:hover, .peopleTrigger[aria-expanded="true"] { background: var(--r-surface-hover); }
+.peopleTrigger svg { width: 19px; height: 19px; }
+.peoplePlus { position: absolute; top: 15px; left: 17px; display: grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; background: var(--r-surface); font-size: 12px; line-height: 1; font-weight: 700; }
+.peoplePanel { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; width: min(320px, calc(100vw - 24px)); max-height: min(600px, calc(100dvh - 100px)); display: flex; flex-direction: column; padding: 12px 8px 8px; overflow: auto; border: 1px solid var(--r-border); border-radius: 8px; background: var(--r-surface); box-shadow: 0 8px 24px #0003; }
+.peoplePanel h2 { margin: 4px 10px 10px; font-size: 14px; font-weight: 600; }
+.peopleList { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.peopleList li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 8px; border-radius: var(--r-radius-sm); }
+.peopleList li:hover { background: var(--r-surface-hover); }
+.peopleName { display: grid; gap: 2px; min-width: 0; flex: 1; font-size: 14px; }
+.peopleName strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.peopleName small { color: var(--r-text-muted); font-size: 12px; }
+.peopleRemove { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border: 0; border-radius: var(--r-radius-sm); background: transparent; color: var(--r-text-muted); cursor: pointer; }
+.peopleRemove:hover, .peopleRemove:focus-visible { background: var(--r-surface); color: var(--r-text); }
+.peopleRemove svg, .peopleActions svg { width: 17px; height: 17px; }
+.peopleActions { display: grid; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--r-border); }
+.peopleActions button { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 10px; border: 0; border-radius: var(--r-radius-sm); background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.peopleActions button:hover { background: var(--r-surface-hover); }
+.peopleMessage, .peopleError { margin: 8px 10px; font-size: 12px; color: var(--r-text-muted); }
+.peopleError { color: var(--r-danger, #b42318); }
+.peopleConfirm, .peopleAdd { margin: 8px 2px; padding: 10px; border: 1px solid var(--r-border); border-radius: var(--r-radius-sm); }
+.peopleConfirm p, .peopleAdd p { margin: 0 0 8px; font-size: 13px; }
+.peopleConfirm div { display: flex; justify-content: flex-end; gap: 8px; }
+.peopleConfirm button { padding: 5px 9px; border: 1px solid var(--r-border); border-radius: var(--r-radius-sm); background: var(--r-surface); color: inherit; cursor: pointer; }
+
+.membershipActivity { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 8px; padding: 10px 18px; color: var(--r-text-muted); font-size: 12px; text-align: center; overflow-wrap: anywhere; }
+.membershipActivity time { font-size: 11px; white-space: nowrap; }
+.emojiSuggestionIcon { width: 32px; flex: 0 0 auto; text-align: center; font-size: 23px; line-height: 1.3; }

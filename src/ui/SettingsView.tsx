@@ -630,7 +630,7 @@ export function SettingsView({
           <section className={styles.settingsSection} aria-labelledby="updates-title">
             <div className={styles.settingsHeading}>
               <h2 id="updates-title">Updates</h2>
-              <p>Check GitHub for newer Windows versions of Delima.</p>
+              <p>Check GitHub for newer desktop versions of Delima.</p>
             </div>
             <DesktopUpdateSettings />
           </section>

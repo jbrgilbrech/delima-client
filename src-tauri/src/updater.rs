@@ -85,6 +85,28 @@ fn select_windows_installer(assets: &[GithubAsset]) -> Option<String> {
         .and_then(|asset| safe_github_release_url(&asset.browser_download_url))
 }
 
+fn select_linux_installer(assets: &[GithubAsset], arch: &str) -> Option<String> {
+    let suffix = match arch {
+        "x86_64" => "_amd64.deb",
+        "aarch64" => "_arm64.deb",
+        _ => return None,
+    };
+    assets
+        .iter()
+        .filter(|asset| asset.name.to_ascii_lowercase().ends_with(suffix))
+        .find_map(|asset| safe_github_release_url(&asset.browser_download_url))
+}
+
+fn select_platform_installer(assets: &[GithubAsset]) -> Option<String> {
+    if cfg!(target_os = "windows") {
+        select_windows_installer(assets)
+    } else if cfg!(target_os = "linux") {
+        select_linux_installer(assets, std::env::consts::ARCH)
+    } else {
+        None
+    }
+}
+
 #[tauri::command]
 pub fn desktop_app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
@@ -94,7 +116,7 @@ pub fn desktop_app_version(app: AppHandle) -> String {
 pub async fn desktop_update_check(app: AppHandle) -> Result<DesktopUpdateInfo, String> {
     let current_version = app.package_info().version.to_string();
 
-    if configured_pubkey().is_some() {
+    if cfg!(not(target_os = "linux")) && configured_pubkey().is_some() {
         let updater = app
             .updater()
             .map_err(|_| "Updates couldn’t be checked right now.".to_owned())?;
@@ -189,7 +211,7 @@ pub async fn desktop_update_check(app: AppHandle) -> Result<DesktopUpdateInfo, S
     };
 
     let release_url = safe_github_release_url(&release.html_url);
-    let download_url = select_windows_installer(&release.assets).or_else(|| release_url.clone());
+    let download_url = select_platform_installer(&release.assets).or_else(|| release_url.clone());
 
     Ok(DesktopUpdateInfo {
         current_version,
@@ -205,7 +227,7 @@ pub async fn desktop_update_check(app: AppHandle) -> Result<DesktopUpdateInfo, S
 
 #[tauri::command]
 pub async fn desktop_update_install(app: AppHandle) -> Result<(), String> {
-    if configured_pubkey().is_some() {
+    if cfg!(not(target_os = "linux")) && configured_pubkey().is_some() {
         let updater = app
             .updater()
             .map_err(|_| "Updates couldn’t be installed right now.".to_owned())?;
@@ -225,7 +247,7 @@ pub async fn desktop_update_install(app: AppHandle) -> Result<(), String> {
 
     let info = desktop_update_check(app.clone()).await?;
     let Some(url) = info.download_url.or(info.release_url) else {
-        return Err("No Windows release download was found on GitHub.".to_owned());
+        return Err("No release download was found on GitHub.".to_owned());
     };
     let parsed = safe_github_release_url(&url)
         .ok_or_else(|| "Refusing to open an unexpected download address.".to_owned())?;
@@ -236,7 +258,10 @@ pub async fn desktop_update_install(app: AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{GithubAsset, is_newer_version, safe_github_release_url, select_windows_installer};
+    use super::{
+        GithubAsset, is_newer_version, safe_github_release_url, select_linux_installer,
+        select_windows_installer,
+    };
 
     #[test]
     fn compares_release_tags_against_current_version() {
@@ -284,5 +309,26 @@ mod tests {
                 "https://github.com/TurboHacker1024/delima-client/releases/download/v0.2.0/Delima_0.2.0_x64-setup.exe"
             )
         );
+    }
+
+    #[test]
+    fn selects_debian_package_for_the_current_architecture() {
+        let assets = vec![
+            GithubAsset { name: "Delima_0.2.1_x64-setup.exe".into(), browser_download_url: "https://github.com/TurboHacker1024/delima-client/releases/download/v0.2.1/windows.exe".into() },
+            GithubAsset { name: "Delima_0.2.1_arm64.deb".into(), browser_download_url: "https://github.com/TurboHacker1024/delima-client/releases/download/v0.2.1/Delima_0.2.1_arm64.deb".into() },
+            GithubAsset { name: "Delima_0.2.1_amd64.deb".into(), browser_download_url: "https://github.com/TurboHacker1024/delima-client/releases/download/v0.2.1/Delima_0.2.1_amd64.deb".into() },
+        ];
+        assert!(
+            select_linux_installer(&assets, "x86_64")
+                .unwrap()
+                .ends_with("_amd64.deb")
+        );
+        assert!(
+            select_linux_installer(&assets, "aarch64")
+                .unwrap()
+                .ends_with("_arm64.deb")
+        );
+        assert!(select_linux_installer(&assets, "unknown").is_none());
+        assert!(select_linux_installer(&assets[..1], "x86_64").is_none());
     }
 }

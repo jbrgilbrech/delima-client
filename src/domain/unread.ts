@@ -25,6 +25,7 @@ export function isUnreadEligibleMessage(
     message.deliveryState === "sent" &&
     message.eventId !== undefined &&
     message.kind !== "redacted" &&
+    message.kind !== "membership" &&
     message.kind !== "unsupported"
   );
 }

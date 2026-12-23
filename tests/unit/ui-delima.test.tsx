@@ -1021,7 +1021,7 @@ describe("Delima UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "API keys" }));
     expect(screen.getByRole("heading", { name: "API keys" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
-    expect(screen.getByText("Installed version: 0.1.0. Delima checks GitHub releases for new Windows versions.")).toBeInTheDocument();
+    expect(screen.getByText("Installed version: 0.1.0. Delima checks GitHub releases for new desktop versions.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Update available: version 0.2.0");
     fireEvent.click(screen.getByRole("button", { name: "Install 0.2.0 and restart" }));

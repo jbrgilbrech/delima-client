@@ -9,9 +9,15 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 fn local_app_url(url: &Url) -> bool {
-    (url.scheme() == "https" && url.host_str() == Some("tauri.localhost") && url.port().is_none())
-        || (url.scheme() == "tauri" && url.host_str() == Some("localhost") && url.port().is_none())
+    let local = url.username().is_empty() && url.password().is_none() && url.port().is_none();
+    (local && url.scheme() == "https" && url.host_str() == Some("tauri.localhost"))
+        || (local
+            && cfg!(any(target_os = "linux", target_os = "macos"))
+            && url.scheme() == "tauri"
+            && url.host_str() == Some("localhost"))
         || (cfg!(debug_assertions)
+            && url.username().is_empty()
+            && url.password().is_none()
             && url.scheme() == "http"
             && url.host_str() == Some("127.0.0.1")
             && url.port() == Some(1420))
@@ -27,7 +33,7 @@ fn open_web_link(app: &AppHandle, url: &Url) {
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -62,26 +68,57 @@ fn main() {
             let _ = (window, event);
         })
         .setup(|app| {
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
             {
-                use tauri::{menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
+                use tauri::{
+                    menu::{Menu, MenuItem},
+                    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+                };
                 let show = MenuItem::with_id(app, "show", "Open Delima", true, None::<&str>)?;
                 let quit = MenuItem::with_id(app, "quit", "Quit Delima", true, None::<&str>)?;
+                #[cfg(target_os = "linux")]
+                let hide = MenuItem::with_id(app, "hide", "Hide to tray", true, None::<&str>)?;
+                #[cfg(target_os = "linux")]
+                let menu = Menu::with_items(app, &[&show, &hide, &quit])?;
+                #[cfg(target_os = "windows")]
                 let menu = Menu::with_items(app, &[&show, &quit])?;
-                let mut tray = TrayIconBuilder::new().menu(&menu).tooltip("Delima")
+                let mut tray = TrayIconBuilder::new()
+                    .menu(&menu)
+                    .tooltip("Delima")
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => show_main(app),
+                        #[cfg(target_os = "linux")]
+                        "hide" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.hide();
+                            }
+                        }
                         "quit" => app.exit(0),
                         _ => {}
                     })
                     .on_tray_icon_event(|tray, event| {
-                        if matches!(event, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }) {
+                        if matches!(
+                            event,
+                            TrayIconEvent::Click {
+                                button: MouseButton::Left,
+                                button_state: MouseButtonState::Up,
+                                ..
+                            }
+                        ) {
                             show_main(tray.app_handle());
                         }
                     });
-                if let Some(icon) = app.default_window_icon() { tray = tray.icon(icon.clone()); }
+                if let Some(icon) = app.default_window_icon() {
+                    tray = tray.icon(icon.clone());
+                }
+                #[cfg(target_os = "windows")]
                 tray.build(app)?;
-
+                // Some Linux desktop sessions do not provide a tray host. The
+                // window should still open and closing it still quits normally.
+                #[cfg(target_os = "linux")]
+                if let Err(error) = tray.build(app) {
+                    eprintln!("Could not create the system tray: {error}");
+                }
             }
             let navigation_app = app.handle().clone();
             let popup_app = app.handle().clone();
@@ -114,4 +151,29 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("Delima could not start");
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::*;
+
+    #[test]
+    fn accepts_only_the_expected_local_origins() {
+        let parse = |value: &str| Url::parse(value).unwrap();
+        assert!(local_app_url(&parse("https://tauri.localhost/index.html")));
+        assert_eq!(
+            local_app_url(&parse("tauri://localhost/index.html")),
+            cfg!(any(target_os = "linux", target_os = "macos"))
+        );
+        assert!(!local_app_url(&parse("tauri://elsewhere/index.html")));
+        assert!(!local_app_url(&parse(
+            "https://tauri.localhost.evil.example/"
+        )));
+        assert!(!local_app_url(&parse("https://user@tauri.localhost/")));
+        assert!(!local_app_url(&parse("https://tauri.localhost:444/")));
+        assert_eq!(
+            local_app_url(&parse("http://127.0.0.1:1420/")),
+            cfg!(debug_assertions)
+        );
+    }
 }

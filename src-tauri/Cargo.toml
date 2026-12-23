@@ -4,7 +4,8 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
 license = "GPL-3.0-only"
-description = "Delima Matrix client for Windows"
+description = "Delima Matrix desktop client"
+authors = ["Delima contributors"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

@@ -112,6 +112,7 @@ export interface Conversation {
 
 export type TimelineMessageKind =
   | "text"
+  | "membership"
   | "notice"
   | "file"
   | "image"

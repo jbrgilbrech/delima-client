@@ -1,0 +1,123 @@
+name: Linux Build and Release
+
+on:
+  push:
+    branches: [main, windows-desktop, local-matrix-features]
+  pull_request:
+    branches: [main, windows-desktop, local-matrix-features]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to build and upload, or leave blank for a test build"
+        required: false
+        type: string
+      release_version:
+        description: "Version for a non-version release tag (for example 0.2.0)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || (inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag)) || github.ref }}
+
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config libxdo-dev libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb xauth xdotool dbus-x11
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run JavaScript and Rust checks
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Sync version from release tag
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          if [ -z "$RELEASE_TAG" ]; then exit 0; fi
+          node scripts/sync-desktop-release-version.mjs
+          cargo update -p delima-desktop --offline --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Debian package
+        run: npm run desktop:build -- --bundles deb
+
+      - name: Check package contents
+        shell: bash
+        run: |
+          shopt -s nullglob
+          packages=(src-tauri/target/release/bundle/deb/*.deb)
+          if [ "${#packages[@]}" -ne 1 ]; then echo "Expected one Debian package, found ${#packages[@]}." >&2; exit 1; fi
+          dpkg-deb --info "${packages[0]}"
+          dpkg-deb --contents "${packages[0]}"
+          sudo apt-get install -y "./${packages[0]}"
+          mapfile -t executables < <(dpkg-query -L delima | grep '^/usr/bin/[^/]*$')
+          if [ "${#executables[@]}" -ne 1 ] || [ ! -x "${executables[0]}" ]; then echo "Expected one installed executable." >&2; exit 1; fi
+          printf 'DELIMA_INSTALLED_BINARY=%s\n' "${executables[0]}" >> "$GITHUB_ENV"
+
+      - name: Smoke test desktop startup
+        run: |
+          dbus-run-session -- xvfb-run -a bash -c '
+            set -eu
+            export WEBKIT_DISABLE_COMPOSITING_MODE=1
+            "$DELIMA_INSTALLED_BINARY" &
+            app_pid=$!
+            trap "kill $app_pid 2>/dev/null || true" EXIT
+            for i in $(seq 1 30); do
+              if ! kill -0 "$app_pid" 2>/dev/null; then echo "Delima exited during startup" >&2; exit 1; fi
+              if xdotool search --onlyvisible --name "Delima" >/dev/null 2>&1; then exit 0; fi
+              sleep 1
+            done
+            echo "Delima window did not appear" >&2
+            exit 1
+          '
+
+      - name: Upload Debian package to release
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          packages=(src-tauri/target/release/bundle/deb/*.deb)
+          if [ "${#packages[@]}" -ne 1 ]; then echo "Expected one Debian package." >&2; exit 1; fi
+          gh release upload "$RELEASE_TAG" "${packages[0]}" --clobber
+
+      - name: Upload workflow build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: delima-linux-amd64
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error

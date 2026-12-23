@@ -189,6 +189,25 @@ describe("Global search UI", () => {
     ).toBeNull();
   });
 
+  it("carries the query and focus into full search in the Teams theme", async () => {
+    const onGlobalSearch = vi.fn(async (): Promise<GlobalSearchResponseViewModel> => ({ results: [] }));
+    render(<DelimaApp view={{ ...searchView(), theme: "teams" }} actions={actions({ onGlobalSearch })} />);
+    const topSearch = screen.getByRole("combobox", { name: "Search" });
+    topSearch.focus();
+    fireEvent.change(topSearch, { target: { value: "budget" } });
+    fireEvent.keyDown(topSearch, { key: "Enter" });
+    const dialog = screen.getByRole("dialog", { name: "Search Delima" });
+    const fullSearch = within(dialog).getByRole("searchbox", { name: "Search Delima" });
+    expect(fullSearch).toHaveValue("budget");
+    expect(fullSearch).toHaveFocus();
+    fireEvent.change(fullSearch, { target: { value: "budget report" } });
+    expect(fullSearch).toHaveValue("budget report");
+    await waitFor(() => expect(onGlobalSearch).toHaveBeenCalledWith(expect.objectContaining({ query: "budget report", limit: 60 })));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close search" }));
+    await waitFor(() => expect(topSearch).toHaveFocus());
+    expect(topSearch).toHaveValue("budget report");
+  });
+
   it("opens a focused full-search dialog with scopes, filters, status, and result routing", async () => {
     const onOpenConversation = vi.fn();
     const onOpenGlobalSearchResult = vi.fn();

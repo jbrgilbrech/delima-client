@@ -8,7 +8,7 @@ const MAX_PANE_WIDTH = 460;
 export function loadThemePreference(): ThemePreference {
   try {
     const value = localStorage.getItem(THEME_KEY);
-    return value === "light" || value === "dark" || value === "system" || value === "paper" || value === "ocean"
+    return value === "light" || value === "dark" || value === "system" || value === "paper" || value === "ocean" || value === "teams"
       ? value
       : "system";
   } catch {

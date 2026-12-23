@@ -9,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { EmojiPicker } from "./EmojiPicker";
 import { GifPicker } from "./GifPicker";
 import { useMentions } from "./useMentions";
+import { useEmojiSuggestions } from "./useEmojiSuggestions";
 import { useExperimental } from "./experimental";
 import styles from "./DelimaApp.module.css";
 
@@ -53,6 +54,8 @@ export function Composer({
   const listId = useId();
   const mentions = useMentions(conversation, currentUserId, blockedUserIds, onLoadMentionCandidates);
   const showingMentions = mentions.options.length > 0;
+  const emojiSuggestions = useEmojiSuggestions();
+  const showingEmoji = emojiSuggestions.options.length > 0;
   const hintId = useId();
   const errorId = useId();
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -134,6 +137,16 @@ export function Composer({
     textareaRef.current?.focus();
   }
 
+  function insertSuggestedEmoji(emoji: string) {
+    const token = emojiSuggestions.token;
+    if (!token) return;
+    const prefix = draft.slice(0, token.start) + emoji;
+    nextCaret.current = prefix.length;
+    emojiSuggestions.close();
+    updateDraft(prefix + draft.slice(token.end));
+    textareaRef.current?.focus();
+  }
+
   function insertEmoji(emoji: string) {
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? draft.length;
@@ -160,6 +173,7 @@ export function Composer({
     const draftAtSend = draft;
     if ((!body && !selectedFile) || sendLock.current || recording) return;
     mentions.close();
+    emojiSuggestions.close();
     sendLock.current = true;
     setSending(true);
     setError(undefined);
@@ -284,6 +298,15 @@ export function Composer({
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing) return;
+    if (showingEmoji && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault(); emojiSuggestions.move(event.key === "ArrowDown" ? 1 : -1); return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault(); insertSuggestedEmoji(emojiSuggestions.options[emojiSuggestions.index].unicode); return;
+      }
+      if (event.key === "Escape") { event.preventDefault(); emojiSuggestions.close(); return; }
+    }
     if (showingMentions && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -360,7 +383,15 @@ export function Composer({
         <button type="button" className={styles.secondaryButton} onMouseDown={(event) => event.preventDefault()} onClick={() => wrapSelection("```\n", "\n```")}>Code block</button>
       </div> : null}
       <div className={styles.composerBox}>
-        {showingMentions ? (
+        {showingEmoji ? (
+          <div role="listbox" id={listId} aria-label="Emoji suggestions" className={styles.mentionList}>
+            {emojiSuggestions.options.map((option, index) => <button type="button" key={`${option.unicode}-${option.shortcode}`} id={`${listId}-${index}`} role="option" tabIndex={-1} aria-selected={index === emojiSuggestions.index}
+              ref={(element) => { if (index === emojiSuggestions.index) element?.scrollIntoView?.({ block: "nearest" }); }}
+              onMouseDown={(event) => event.preventDefault()} onClick={() => insertSuggestedEmoji(option.unicode)}>
+              <span className={styles.emojiSuggestionIcon} aria-hidden="true">{option.unicode}</span><span><strong>{option.label}</strong><small>:{option.shortcode}:</small></span>
+            </button>)}
+          </div>
+        ) : showingMentions ? (
           <div role="listbox" id={listId} aria-label="Mention someone" className={styles.mentionList}>
             {mentions.options.map(({ userId, displayName, avatarUrl }, index) => (
               <button
@@ -417,15 +448,16 @@ export function Composer({
           aria-describedby={error ? errorId : isOffline || isSecondaryTab ? hintId : undefined}
           disabled={isDisabled}
           aria-autocomplete="list"
-          aria-controls={showingMentions ? listId : undefined}
-          aria-activedescendant={showingMentions ? `${listId}-${mentions.index}` : undefined}
+          aria-controls={showingEmoji || showingMentions ? listId : undefined}
+          aria-activedescendant={showingEmoji ? `${listId}-${emojiSuggestions.index}` : showingMentions ? `${listId}-${mentions.index}` : undefined}
           onChange={(event) => {
             mentions.update(event.currentTarget);
+            emojiSuggestions.update(event.currentTarget);
             updateDraft(event.currentTarget.value);
           }}
-          onClick={(event) => mentions.update(event.currentTarget)}
+          onClick={(event) => { mentions.update(event.currentTarget); emojiSuggestions.update(event.currentTarget); }}
           onKeyUp={(event) => {
-            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) mentions.update(event.currentTarget);
+            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) { mentions.update(event.currentTarget); emojiSuggestions.update(event.currentTarget); }
           }}
           onKeyDown={handleKeyDown}
           onPaste={(event) => {
@@ -438,7 +470,7 @@ export function Composer({
             chooseFile(file.name ? file : new globalThis.File([file], `clipboard-image.${file.type.split("/")[1]}`, { type: file.type }));
           }}
           onFocus={() => onTypingChange?.(draft.trim().length > 0)}
-          onBlur={() => { mentions.close(); onTypingChange?.(false); }}
+          onBlur={() => { mentions.close(); emojiSuggestions.close(); onTypingChange?.(false); }}
         />
         {gifsEnabled ? <button type="button" className={`${styles.composerAction} ${styles.gifButton}`} disabled={sending || isDisabled}
           aria-label="Find a GIF" aria-haspopup="dialog" title="Find a GIF" onClick={() => setGifOpen(true)}>GIF</button> : null}
@@ -465,7 +497,7 @@ export function Composer({
           {sending ? <LoaderCircle className={styles.spin} aria-hidden="true" /> : <Send aria-hidden="true" />}
         </button>
       </div>
-      <span className={styles.composerHint}>@ to mention · Enter to send · Shift+Enter for a new line</span>
+      <span className={styles.composerHint}>@ to mention · : for emoji · Enter to send · Shift+Enter for a new line</span>
       {emojiOpen && !isDisabled ? <EmojiPicker title="Insert emoji" onSelect={insertEmoji} onClose={() => setEmojiOpen(false)} /> : null}
       {gifsEnabled && gifOpen && !isDisabled ? <GifPicker onSelect={insertGif} onClose={() => setGifOpen(false)} /> : null}
     </div>

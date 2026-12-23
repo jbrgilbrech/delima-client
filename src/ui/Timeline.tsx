@@ -761,6 +761,7 @@ function TimelineConversation({
       const showDate = !previous || !isSameCalendarDay(new Date(previous.timestamp), new Date(message.timestamp));
       const grouped = Boolean(
         previous &&
+        !previous.isMembershipActivity && !message.isMembershipActivity &&
         !showDate &&
         previous.senderId === message.senderId &&
         message.timestamp - previous.timestamp <= GROUP_WINDOW,
@@ -906,7 +907,9 @@ function TimelineConversation({
                   <span>New messages</span>
                 </div>
               ) : null}
-              <MessageRow
+              {message.isMembershipActivity ? <div className={styles.membershipActivity} data-message-id={message.id} tabIndex={-1}>
+                <span>{message.body}</span><time dateTime={new Date(message.timestamp).toISOString()} suppressHydrationWarning>{formatTime(message.timestamp)}</time>
+              </div> : <MessageRow
                 message={message}
                 grouped={grouped}
                 onRetry={onRetryMessage ? () => onRetryMessage(message.id) : undefined}
@@ -919,7 +922,7 @@ function TimelineConversation({
                 onJumpToMessage={jumpToMessage}
                 onOpenMemberModeration={!message.isOwn && message.senderId.startsWith("@") ? onOpenMemberModeration : undefined}
                 onOpenTools={onMessageTools && message.eventId ? () => onMessageTools({ ...message, eventId: message.eventId! }) : undefined}
-              />
+              />}
             </Fragment>
           ))}
 
@@ -1177,7 +1180,7 @@ function MessageRow({
 
   return (
     <article
-      className={`${styles.message} ${grouped ? styles.messageGrouped : ""} ${message.isHighlight && !message.isOwn && !message.isRedacted ? styles.messageHighlight : ""}`}
+      className={`${styles.message} ${message.isOwn ? styles.messageOwn : ""} ${grouped ? styles.messageGrouped : ""} ${message.isHighlight && !message.isOwn && !message.isRedacted ? styles.messageHighlight : ""}`}
       data-message-id={message.id}
       aria-label={`${message.senderName}, ${formatTime(message.timestamp)}: ${accessibleMessageText(message)}`}
       aria-keyshortcuts={onOpenMemberModeration ? "F10 Shift+F10" : "F10"}
@@ -1212,13 +1215,15 @@ function MessageRow({
         }
       }}
     >
-      <div className={styles.messageAvatar}>
-        {!grouped ? <Avatar name={message.senderName} src={message.senderAvatarUrl} /> : null}
-      </div>
+      {!message.isOwn ? (
+        <div className={styles.messageAvatar}>
+          {!grouped ? <Avatar name={message.senderName} src={message.senderAvatarUrl} /> : null}
+        </div>
+      ) : null}
       <div className={styles.messageMain}>
         {!grouped ? (
           <div className={styles.messageMeta}>
-            <strong>{message.senderName}</strong>
+            {!message.isOwn ? <strong>{message.senderName}</strong> : null}
             <time dateTime={new Date(message.timestamp).toISOString()} suppressHydrationWarning>{formatTime(message.timestamp)}</time>
           </div>
         ) : null}

@@ -273,6 +273,34 @@ function isEdited(event: MatrixSdkEvent, content: Record<string, unknown>): bool
   );
 }
 
+function membershipActivity(event: MatrixSdkEvent, room: MatrixSdkRoom, blockedUserIds: ReadonlySet<string>): string | undefined {
+  const target = event.getStateKey?.();
+  const actor = event.getSender();
+  if (!target || !actor || blockedUserIds.has(target) || blockedUserIds.has(actor) || event.isRedacted?.()) return;
+  const content = event.getContent();
+  const membership = stringValue(content.membership);
+  const previousContent = event.getUnsigned?.().prev_content;
+  const previous = previousContent && typeof previousContent === "object"
+    ? stringValue((previousContent as Record<string, unknown>).membership) : undefined;
+  if (membership === previous) return;
+  const name = (id: string) => room.getMember?.(id)?.name ?? room.getMember?.(id)?.rawDisplayName ?? id;
+  const priorName = previousContent && typeof previousContent === "object"
+    ? stringValue((previousContent as Record<string, unknown>).displayname) : undefined;
+  const targetName = room.getMember?.(target)?.name ?? room.getMember?.(target)?.rawDisplayName ?? stringValue(content.displayname) ?? priorName ?? target;
+  const actorName = actor === target ? targetName : name(actor);
+  if (membership === "join") return actor === target ? `${targetName} joined the chat` : `${actorName} added ${targetName} to the chat`;
+  if (membership === "invite") return `${actorName} invited ${targetName} to the chat`;
+  if (membership === "ban") return `${actorName} banned ${targetName} from the chat`;
+  if (membership === "knock") return `${targetName} requested to join the chat`;
+  if (membership === "leave") {
+    if (previous === "ban") return `${actorName} unbanned ${targetName}`;
+    if (previous === "invite") return actor === target ? `${targetName} declined the invitation` : `${actorName} withdrew the invitation for ${targetName}`;
+    if (previous === "knock") return actor === target ? `${targetName} withdrew their request to join` : `${actorName} declined ${targetName}’s request to join`;
+    return actor === target ? `${targetName} left the chat` : `${actorName} removed ${targetName} from the chat`;
+  }
+  return undefined;
+}
+
 export function normalizeMatrixEvent(
   event: MatrixSdkEvent,
   room: MatrixSdkRoom,
@@ -299,7 +327,9 @@ export function normalizeMatrixEvent(
   if (isInvisibleRelationEvent(event)) return null;
 
   const isMessage = eventType === ROOM_MESSAGE || eventType === STICKER;
-  if (!redacted && !encrypted && !isMessage) return null;
+  const activity = eventType === "m.room.member" ? membershipActivity(event, room, blockedUserIds) : undefined;
+  if (eventType === "m.room.member" && !activity) return null;
+  if (!isMessage && !encrypted && !activity) return null;
   if (encrypted && decrypted && !isMessage) return null;
 
   const content = event.getContent?.() ?? {};
@@ -312,7 +342,10 @@ export function normalizeMatrixEvent(
   let formattedBody: string | undefined;
   let attachment: TimelineAttachment | undefined;
 
-  if (redacted) {
+  if (activity) {
+    kind = "membership";
+    body = activity;
+  } else if (redacted) {
     kind = "redacted";
     body = "Message removed";
   } else if (encrypted && (!decrypted || decryptionFailed)) {
@@ -571,7 +604,7 @@ function latestMessage(
       false,
       blockedUserIds,
     );
-    if (message) return message;
+    if (message && message.kind !== "membership") return message;
   }
   return undefined;
 }
@@ -678,6 +711,7 @@ function privacyUnreadCounts(
       !message ||
       message.deliveryState !== "sent" ||
       message.kind === "redacted" ||
+      message.kind === "membership" ||
       message.kind === "unsupported"
     ) {
       continue;

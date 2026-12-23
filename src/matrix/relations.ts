@@ -136,8 +136,11 @@ export function projectNormalizedMatrixRelations(
   relations: readonly MessageRelation[],
   currentUserId: string,
 ): TimelineMessage[] {
-  return projectMessageRelations(messages, relations, { currentUserId }).map(
-    (view) => ({
+  const membershipEvents = new Map(messages.filter((message) => message.kind === "membership").map((message) => [message.id, message]));
+  return projectMessageRelations(messages, relations, { currentUserId }).filter(
+    (view) => !(membershipEvents.has(view.message.id) && view.message.kind === "redacted"),
+  ).map(
+    (view) => membershipEvents.get(view.message.id) ?? ({
       ...view.message,
       ...(view.reply
         ? {

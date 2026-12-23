@@ -53,6 +53,28 @@ afterEach(() => {
 });
 
 describe("Timeline long-history controls", () => {
+  it("shows membership activity without message actions and breaks message grouping", () => {
+    render(<Timeline conversation={conversation([message(1), { ...message(2), body: "Morgan joined the chat", isMembershipActivity: true }, message(3)])} onReply={vi.fn()} onMessageTools={vi.fn()} />);
+    const activity = screen.getByText("Morgan joined the chat").parentElement!;
+    expect(activity).toHaveAttribute("data-message-id", "event-2");
+    expect(within(activity).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("article", { name: /Morgan Lee.*Message 3/ }).className).not.toContain("messageGrouped");
+  });
+
+  it("shows sender identity for incoming messages and omits it from outgoing rows", () => {
+    const incoming = message(1);
+    const outgoing = { ...message(2), senderId: "@me:example.org", senderName: "My Name", isOwn: true };
+    render(<Timeline conversation={conversation([incoming, outgoing])} />);
+
+    const received = screen.getByRole("article", { name: /Morgan Lee.*Message 1/ });
+    const sent = screen.getByRole("article", { name: /My Name.*Message 2/ });
+    expect(within(received).getByText("Morgan Lee")).toBeInTheDocument();
+    expect(within(sent).queryByText("My Name")).not.toBeInTheDocument();
+    expect(sent.querySelector('[class*="messageAvatar"]')).not.toBeInTheDocument();
+    expect(sent.className).toContain("messageOwn");
+    expect(within(sent).getByText("Message 2")).toBeInTheDocument();
+  });
+
   it("shows one compact Teams-style seen state below an outgoing message", () => {
     render(
       <Timeline

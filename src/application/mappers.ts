@@ -159,6 +159,7 @@ export function messageToViewModel(
     isOwn: message.senderId === currentUserId,
     isEdited: message.isEdited,
     isRedacted: message.kind === "redacted",
+    isMembershipActivity: message.kind === "membership",
     decryptionState: encrypted
       ? loadingSecureMessage
         ? "loading"
@@ -174,7 +175,7 @@ export function messageToViewModel(
     readBy: message.readBy,
     canReply: canReplyToMessage(message),
     canEdit: canEditMessage(message, currentUserId),
-    canDelete: canRedactMessage(message, currentUserId) || (moderatorCanDelete && message.kind !== "redacted"),
+    canDelete: canRedactMessage(message, currentUserId) || (moderatorCanDelete && message.kind !== "redacted" && message.kind !== "membership"),
     canReact: canReactToMessage(message),
     ...(message.isHighlight ? { isHighlight: true } : {}),
   };

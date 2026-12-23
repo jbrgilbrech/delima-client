@@ -49,6 +49,7 @@ import { GiphySettingsContext } from "./GiphySettings";
 import { LoginView } from "./LoginView";
 import { useMemberModerationMenu } from "./MemberModerationMenu";
 import { NavigationRail } from "./NavigationRail";
+import { PeopleMenu } from "./PeopleMenu";
 import { NewConversationDialog } from "./NewConversationDialog";
 import type { SettingsPage } from "./SettingsView";
 import { RecoveryDialog } from "./RecoveryDialog";
@@ -628,6 +629,7 @@ function ConversationView({
             <LockKeyhole aria-hidden="true" />Decrypt
           </button>
         ) : null}
+        {actions.onReadRoomModeration && !conversation.isReadOnly && !connection.isSecondaryTab ? <PeopleMenu conversation={conversation} currentUserId={currentUserId} actions={actions} canManage={!interactionsDisabled && connection.state === "connected"} canLeave={connection.state === "connected"} /> : null}
         {workspace ? <button type="button" className={styles.headerAction} onClick={() => setRoomToolsOpen(true)} aria-label="Room tools" title="Room tools"><FolderOpen aria-hidden="true" /></button> : null}
         {actions.onOpenConversationDetails || actions.onInviteUser || actions.onRoomNotificationModeChange || actions.onSetUserBlocked ? (
           <button
